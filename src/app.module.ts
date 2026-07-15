@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { Locus } from './locus/entities/locus.entity';
 import { LocusMember } from './locus/entities/locus-member.entity';
+import { LocusModule } from './locus/locus.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { LocusMember } from './locus/entities/locus-member.entity';
       logging: true,
     }),
     AuthModule,
+    LocusModule,
   ],
   controllers: [AppController],
   providers: [AppService],
