@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
 import { Locus } from './locus/entities/locus.entity';
 import { LocusMember } from './locus/entities/locus-member.entity';
 
@@ -20,6 +21,7 @@ import { LocusMember } from './locus/entities/locus-member.entity';
       synchronize: false,
       logging: true,
     }),
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
