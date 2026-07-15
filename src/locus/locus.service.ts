@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Locus } from './entities/locus.entity';
 import { LocusQueryDto } from './dto/locus-query.dto';
+import { SideloadOption } from './enums/sideload-option.enum';
 
 @Injectable()
 export class LocusService {
@@ -13,6 +14,19 @@ export class LocusService {
 
   async findAll(query: LocusQueryDto) {
     const qb = this.locusRepo.createQueryBuilder('locus');
+    const wantsMembers = query.sideload === SideloadOption.LOCUS_MEMBERS;
+    const needsJoin =
+      wantsMembers ||
+      query.regionId !== undefined ||
+      query.membershipStatus !== undefined;
+
+    if (needsJoin) {
+      if (wantsMembers) {
+        qb.leftJoinAndSelect('locus.locusMembers', 'members');
+      } else {
+        qb.leftJoin('locus.locusMembers', 'members');
+      }
+    }
 
     if (query.regionId !== undefined || query.membershipStatus !== undefined) {
       qb.leftJoin('locus.locusMembers', 'members');

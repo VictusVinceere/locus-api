@@ -1,6 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  IsEnum,
+} from 'class-validator';
 import { LocusSortField } from '../enums/sort-field.enum';
+import { SideloadOption } from '../enums/sideload-option.enum';
 
 export class LocusQueryDto {
   @IsOptional()
@@ -40,4 +48,8 @@ export class LocusQueryDto {
   @Min(1)
   @Type(() => Number)
   limit?: number = 1000;
+
+  @IsOptional()
+  @IsEnum(SideloadOption)
+  sideload?: SideloadOption;
 }
