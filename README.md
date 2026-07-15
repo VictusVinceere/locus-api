@@ -1,98 +1,60 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Locus API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS + TypeORM + JWT + Swagger, pulling from the public RNAcentral Postgres DB.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Heads up before you test the `limited` role
 
-## Description
+The 3 region IDs specified in the task (86118093, 86696489, 88186467) don't
+exist in the live dataset right now — checked with a direct count query,
+got 0 rows. So a `limited` user will get `[]` back on basically every
+request. That's correct behavior given the current data, not a bug — I
+verified the actual restriction logic works by temporarily testing against
+region IDs that do have real rows, then put the spec's exact values back.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Running it
 
-## Project setup
+pnpm install
+cp .env.example .env
+pnpm run start:dev
 
-```bash
-$ pnpm install
-```
+Swagger docs at http://localhost:3000/docs
 
-## Compile and run the project
+## Auth
 
-```bash
-# development
-$ pnpm run start
+POST /auth/login with one of these:
 
-# watch mode
-$ pnpm run start:dev
+admin / admin123 — admin role
+normal / normal123 — normal role
+limited / limited123 — limited role
 
-# production mode
-$ pnpm run start:prod
-```
+You get a JWT back, send it as `Authorization: Bearer <token>` on the /locus calls.
 
-## Run tests
+## GET /locus
 
-```bash
-# unit tests
-$ pnpm run test
+Filters: id, assemblyId, regionId, membershipStatus
+Sideload: `?sideload=locusMembers` pulls in the related members
+Sorting: sortBy (locusStart or memberCount), sortOrder (ASC/DESC)
+Pagination: page, limit (defaults to 1000)
 
-# e2e tests
-$ pnpm run test:e2e
+Role stuff:
+- admin gets everything, no restrictions
+- normal only gets columns from rnc_locus (the "rl" table), and gets a 403 if it tries to sideload
+- limited always gets forced to regionId IN (86118093, 86696489, 88186467) no matter what it passes in — this happens server side in the query, not just as a validation check
 
-# test coverage
-$ pnpm run test:cov
-```
+## Tests
 
-## Deployment
+pnpm test — 5 tests covering the permission stuff (sideload rejection, column stripping, forced region filter), admin having no restrictions, and default pagination. Mocked query builder, doesn't hit the real DB.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Other things I found while building this
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Checked the actual schema instead of trusting the task's example JSON and found a couple more mismatches:
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
+- assembly_id is actually text in the DB (like "Rrox_v1"), not int like the spec says. Went with text since that's what's real.
+- rnc_locus_members' id column is just `id`, not `locus_member_id` like the example payload suggested.
+- urs_taxid is actually on rnc_locus_members, not rnc_locus.
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## What I didn't do
 
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Only wired up 2 sort fields, same pattern would work for any other column.
+No real user registration or password hashing — spec asked for 3 pre-defined users, so it's just a hardcoded list, not a real auth system.
+Tests cover the permission logic specifically, not full e2e coverage — matches what the task asked for.
